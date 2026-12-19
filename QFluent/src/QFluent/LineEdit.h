@@ -3,13 +3,13 @@
 #include <QLineEdit>
 #include <QToolButton>
 #include <QPointer>
+#include <QCompleter>
 
 #include "FluentGlobal.h"
 #include "Menu/RoundMenu.h"
 
 class QAction;
 class QEvent;
-class QCompleter;
 class QHBoxLayout;
 class QAbstractItemModel;
 
@@ -76,7 +76,7 @@ private:
 
     QHBoxLayout *m_layout;
     LineEditButton *m_clearButton;
-    QCompleter *m_completer = nullptr;
+    QPointer<QCompleter> m_completer;
     QTimer *m_completerTimer;
     QList<LineEditButton *> m_leftButtons;
     QList<LineEditButton *> m_rightButtons;
