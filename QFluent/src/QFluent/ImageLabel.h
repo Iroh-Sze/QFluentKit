@@ -69,6 +69,7 @@ private slots:
 
 private:
     void postInit();
+    void releaseMovie();
 
     QImage m_image;
     QImage m_cachedScaledImage;
@@ -77,6 +78,7 @@ private:
     int m_topRightRadius;
     int m_bottomLeftRadius;
     int m_bottomRightRadius;
+    bool m_ownsMovie;
 };
 
 /**
