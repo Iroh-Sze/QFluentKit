@@ -22,6 +22,7 @@ ImageLabel::ImageLabel(QWidget *parent)
     , m_topRightRadius(0)
     , m_bottomLeftRadius(0)
     , m_bottomRightRadius(0)
+    , m_ownsMovie(false)
 {
 }
 
@@ -58,14 +59,29 @@ QImage ImageLabel::image() const
     return m_image;
 }
 
+void ImageLabel::releaseMovie()
+{
+    QMovie *current = movie();
+    if (!current) {
+        m_ownsMovie = false;
+        return;
+    }
+
+    current->disconnect(this);
+    current->stop();
+    QLabel::setMovie(nullptr);
+
+    // QLabel::setMovie does not take ownership. Only delete movies created by setImage().
+    if (m_ownsMovie) {
+        current->deleteLater();
+    }
+    m_ownsMovie = false;
+}
+
 void ImageLabel::setImage(const QVariant &image)
 {
-    // 清理之前的movie
-    if (movie()) {
-        movie()->disconnect(this);
-        movie()->deleteLater();
-        QLabel::setMovie(nullptr);
-    }
+    // Detach any previous movie. Caller-owned movies must stay alive.
+    releaseMovie();
 
     if (image.isNull()) {
         m_image = QImage();
@@ -78,6 +94,7 @@ void ImageLabel::setImage(const QVariant &image)
         if (reader.supportsAnimation()) {
             QMovie *newMovie = new QMovie(filePath, QByteArray(), this);
             setMovie(newMovie);
+            m_ownsMovie = true;
             return;
         } else {
             m_image = reader.read();
@@ -165,10 +182,16 @@ void ImageLabel::setMovie(QMovie *movie)
         return;
     }
 
+    if (this->movie() == movie) {
+        return;
+    }
+
+    releaseMovie();
     QLabel::setMovie(movie);
     movie->start();
     m_image = movie->currentImage();
     connect(movie, &QMovie::frameChanged, this, &ImageLabel::onFrameChanged);
+    m_ownsMovie = false;
 }
 
 void ImageLabel::onFrameChanged(int frameNumber)
