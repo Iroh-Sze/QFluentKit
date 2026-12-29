@@ -76,7 +76,7 @@ private:
 
     QHBoxLayout *m_layout;
     LineEditButton *m_clearButton;
-    QCompleter *m_completer = nullptr;
+    QPointer<QCompleter> m_completer;
     QTimer *m_completerTimer;
     QList<LineEditButton *> m_leftButtons;
     QList<LineEditButton *> m_rightButtons;
