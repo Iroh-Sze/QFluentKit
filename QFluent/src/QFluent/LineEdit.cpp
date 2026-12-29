@@ -148,11 +148,13 @@ void LineEdit::setCompleter(QCompleter *completer)
         m_completer->deleteLater();
 
     m_completer = completer;
+    if (m_completerTimer)
+        m_completerTimer->stop();
 }
 
 QCompleter *LineEdit::completer() const
 {
-    return m_completer;
+    return m_completer.data();
 }
 
 void LineEdit::addAction(QAction *action, QLineEdit::ActionPosition position)
@@ -222,7 +224,7 @@ void LineEdit::setCompleterMenu(CompleterMenu *menu)
     if (m_completerMenu == menu)
         return;
 
-    if (!m_completerMenu.isNull())
+    if (!m_completerMenu.isNull() && !m_completer.isNull())
         disconnect(m_completerMenu, nullptr, m_completer, nullptr);
 
     if (!menu)
@@ -230,11 +232,16 @@ void LineEdit::setCompleterMenu(CompleterMenu *menu)
 
     m_completerMenu = menu;
 
+    if (m_completer.isNull())
+        return;
+
     connect(menu, &CompleterMenu::activated,
             m_completer, static_cast<void (QCompleter::*)(const QString &)>(&QCompleter::activated));
 
     connect(menu, &CompleterMenu::indexActivated,
             [this](const QModelIndex &idx) {
+        if (m_completer.isNull())
+            return;
         QMetaObject::invokeMethod(m_completer, "activated", Qt::DirectConnection,
                                   Q_ARG(QModelIndex, idx));
     });
@@ -242,11 +249,14 @@ void LineEdit::setCompleterMenu(CompleterMenu *menu)
 
 void LineEdit::showCompleterMenu()
 {
-    if (!m_completer || text().isEmpty())
+    if (m_completer.isNull() || text().isEmpty())
         return;
 
     if (m_completerMenu.isNull())
         setCompleterMenu(new CompleterMenu(this));
+
+    if (m_completer.isNull() || m_completerMenu.isNull())
+        return;
 
     m_completer->setCompletionPrefix(this->text());
     bool changed = m_completerMenu->setCompletion(m_completer->completionModel(), m_completer->completionColumn());
