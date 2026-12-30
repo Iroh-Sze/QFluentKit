@@ -8,6 +8,7 @@
 #include <QApplication>
 #include <QHBoxLayout>
 #include <QGraphicsDropShadowEffect>
+#include <QActionEvent>
 
 #include "Theme.h"
 #include "StyleSheet.h"
@@ -86,6 +87,8 @@ void RoundMenu::addAction(QAction *action)
     if (!action)
         return;
 
+    QWidget::addAction(action);
+
     QListWidgetItem *item = d->createActionItem(action);
     d->m_view->addItem(item);
     adjustMenuSize();
@@ -102,6 +105,7 @@ void RoundMenu::insertAction(QAction *before, QAction *action)
         QListWidgetItem *item = d->m_view->item(i);
         QVariant data = item->data(Qt::UserRole);
         if (data.canConvert<QAction *>() && data.value<QAction *>() == before) {
+            QWidget::insertAction(before, action);
             QListWidgetItem *newItem = d->createActionItem(action, before);
             d->m_view->insertItem(i, newItem);
             adjustMenuSize();
@@ -113,6 +117,15 @@ void RoundMenu::insertAction(QAction *before, QAction *action)
 }
 
 void RoundMenu::removeAction(QAction *action)
+{
+    if (!action)
+        return;
+
+    QWidget::removeAction(action);
+    removeActionFromView(action);
+}
+
+void RoundMenu::removeActionFromView(QAction *action)
 {
     Q_D(RoundMenu);
 
@@ -129,6 +142,16 @@ void RoundMenu::removeAction(QAction *action)
             return;
         }
     }
+
+    d->m_actions.removeOne(action);
+}
+
+void RoundMenu::actionEvent(QActionEvent *event)
+{
+    if (event->type() == QEvent::ActionRemoved)
+        removeActionFromView(event->action());
+
+    QMenu::actionEvent(event);
 }
 
 void RoundMenu::addMenu(RoundMenu *menu)
@@ -204,9 +227,15 @@ void RoundMenu::clear()
 {
     Q_D(RoundMenu);
 
+    const QList<QAction *> registeredActions = d->m_actions;
     d->m_actions.clear();
     d->m_subMenus.clear();
     d->m_view->clear();
+
+    for (QAction *action : registeredActions) {
+        if (action)
+            QWidget::removeAction(action);
+    }
 }
 
 void RoundMenu::exec(const QPoint &pos, bool animate, Fluent::MenuAnimation aniType)
@@ -373,6 +402,7 @@ void RoundMenu::addWidget(QWidget *widget, bool selectable)
 
     QAction *action = new QAction(this);
     action->setSeparator(selectable);
+    QWidget::addAction(action);
 
     QListWidgetItem *item = d->createActionItem(action);
     item->setSizeHint(widget->size());
