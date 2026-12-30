@@ -8,6 +8,7 @@
 #include "FluentGlobal.h"
 
 class QListWidgetItem;
+class QActionEvent;
 class RoundMenuPrivate;
 class MenuActionListWidget;
 
@@ -64,8 +65,10 @@ protected:
     void paintEvent(QPaintEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void actionEvent(QActionEvent *event) override;
 
     virtual int adjustItemText(QListWidgetItem *item, QAction *action);
+    void removeActionFromView(QAction *action);
 
 private:
     QScopedPointer<RoundMenuPrivate> d_ptr;
