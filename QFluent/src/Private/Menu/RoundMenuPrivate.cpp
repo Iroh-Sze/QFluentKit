@@ -104,6 +104,10 @@ void RoundMenuPrivate::createSubMenuItem(RoundMenu *menu)
 
     QListWidgetItem *item = new QListWidgetItem(menu->icon(), menu->title());
     item->setData(Qt::UserRole, QVariant::fromValue(menu));
+    m_subMenuItems.insert(menu, item);
+    connect(menu, &QObject::destroyed, this, [this, menu]() {
+        onSubMenuDestroyed(menu);
+    });
 
     QFontMetricsF fontMetrics(m_view->font());
     qreal width = 120;
@@ -163,7 +167,7 @@ void RoundMenuPrivate::onShowMenuTimeout()
         return;
 
     RoundMenu *subMenu = data.value<RoundMenu *>();
-    if (!subMenu || subMenu->isVisible())
+    if (!subMenu || !m_subMenus.contains(subMenu) || subMenu->isVisible())
         return;
 
     QWidget *widget = m_view->itemWidget(m_lastHoverItem);
@@ -209,9 +213,54 @@ void RoundMenuPrivate::setShadowEffect(int blurRadius, const QPointF &offset, co
 
 void RoundMenuPrivate::setParentMenu(RoundMenu *parent, QListWidgetItem *item)
 {
+    if (m_parentMenu) {
+        disconnect(m_parentMenu, &QObject::destroyed, this, &RoundMenuPrivate::onParentMenuDestroyed);
+    }
+
     m_parentMenu = parent;
     m_menuItem = item;
     m_isSubMenu = (parent != nullptr);
+
+    if (m_parentMenu) {
+        connect(m_parentMenu, &QObject::destroyed, this, &RoundMenuPrivate::onParentMenuDestroyed);
+    }
+}
+
+void RoundMenuPrivate::detachSubMenu(RoundMenu *menu)
+{
+    if (!menu)
+        return;
+
+    disconnect(menu, &QObject::destroyed, this, nullptr);
+    m_subMenus.removeOne(menu);
+    m_subMenuItems.remove(menu);
+}
+
+void RoundMenuPrivate::onSubMenuDestroyed(RoundMenu *menu)
+{
+    QListWidgetItem *item = m_subMenuItems.value(menu, nullptr);
+
+    if (item && (m_lastHoverItem == item || m_lastHoverSubMenuItem == item)) {
+        m_showTimer->stop();
+        m_lastHoverItem = nullptr;
+        m_lastHoverSubMenuItem = nullptr;
+    }
+
+    m_subMenus.removeOne(menu);
+    m_subMenuItems.remove(menu);
+
+    if (item && m_view && m_view->row(item) >= 0) {
+        removeItem(item);
+        Q_Q(RoundMenu);
+        q->adjustMenuSize();
+    }
+}
+
+void RoundMenuPrivate::onParentMenuDestroyed()
+{
+    m_parentMenu = nullptr;
+    m_menuItem = nullptr;
+    m_isSubMenu = false;
 }
 
 void RoundMenuPrivate::removeItem(QListWidgetItem *item)

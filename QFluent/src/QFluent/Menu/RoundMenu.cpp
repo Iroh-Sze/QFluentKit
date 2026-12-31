@@ -55,14 +55,10 @@ RoundMenu::~RoundMenu()
 {
     Q_D(RoundMenu);
 
-    const QList<QListWidgetItem *> items = d->m_view->findItems(QString(), Qt::MatchContains);
-    for (QListWidgetItem *item : items) {
-        QVariant data = item->data(Qt::UserRole);
-        if (data.canConvert<RoundMenu *>()) {
-            RoundMenu *menu = data.value<RoundMenu *>();
-            if (menu && (!menu->parent() || menu->parent() == this)) {
-                delete menu;
-            }
+    const QList<RoundMenu *> subMenus = d->m_subMenus;
+    for (RoundMenu *menu : subMenus) {
+        if (menu && (!menu->parent() || menu->parent() == this)) {
+            delete menu;
         }
     }
 }
@@ -179,7 +175,7 @@ void RoundMenu::removeMenu(RoundMenu *menu)
         return;
 
     QListWidgetItem *item = menu->d_ptr->m_menuItem;
-    d->m_subMenus.removeOne(menu);
+    d->detachSubMenu(menu);
     d->removeItem(item);
     adjustMenuSize();
 }
@@ -205,7 +201,13 @@ void RoundMenu::clear()
     Q_D(RoundMenu);
 
     d->m_actions.clear();
-    d->m_subMenus.clear();
+    const QList<RoundMenu *> subMenus = d->m_subMenus;
+    for (RoundMenu *menu : subMenus) {
+        d->detachSubMenu(menu);
+        if (menu) {
+            menu->d_ptr->setParentMenu(nullptr, nullptr);
+        }
+    }
     d->m_view->clear();
 }
 
@@ -226,7 +228,7 @@ void RoundMenu::exec(const QPoint &pos, bool animate, Fluent::MenuAnimation aniT
 
     show();
 
-    if (d->m_isSubMenu && d->m_menuItem) {
+    if (d->m_isSubMenu && d->m_parentMenu && d->m_menuItem) {
         d->m_menuItem->setSelected(true);
     }
 }
