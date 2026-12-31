@@ -4,6 +4,8 @@
 #include <QColor>
 #include <QPointF>
 #include <QListWidgetItem>
+#include <QPointer>
+#include <QHash>
 
 #include "FluentGlobal.h"
 #include "QFluent/Menu/RoundMenu.h"
@@ -37,10 +39,13 @@ public:
     void setParentMenu(RoundMenu *parent, QListWidgetItem *item);
     void removeItem(QListWidgetItem *item);
     void showSubMenu(QListWidgetItem *item);
+    void detachSubMenu(RoundMenu *menu);
 
 public slots:
     void onActionChanged();
     void onShowMenuTimeout();
+    void onSubMenuDestroyed(RoundMenu *menu);
+    void onParentMenuDestroyed();
 
 public:
     RoundMenu *q_ptr = nullptr;
@@ -55,6 +60,7 @@ public:
 
     QList<QAction *> m_actions;
     QList<RoundMenu *> m_subMenus;
+    QHash<RoundMenu *, QListWidgetItem *> m_subMenuItems;
 
     QGraphicsDropShadowEffect *m_shadowEffect;
 
@@ -62,5 +68,5 @@ public:
     QListWidgetItem *m_lastHoverItem;
     QListWidgetItem *m_menuItem;
 
-    RoundMenu *m_parentMenu;
+    QPointer<RoundMenu> m_parentMenu;
 };
