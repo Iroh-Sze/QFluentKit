@@ -31,6 +31,16 @@ OpacityAniStackedWidget::OpacityAniStackedWidget(QWidget *parent)
 {
 }
 
+OpacityAniStackedWidget::~OpacityAniStackedWidget()
+{
+    // 派生析构结束后，子页面销毁时不能再调用本类槽函数。
+    for (QWidget *page : m_pages) {
+        if (page) {
+            disconnect(page, &QObject::destroyed, this, &OpacityAniStackedWidget::onPageDestroyed);
+        }
+    }
+}
+
 void OpacityAniStackedWidget::addWidget(QWidget *widget)
 {
     if (!widget) {
@@ -50,8 +60,41 @@ void OpacityAniStackedWidget::addWidget(QWidget *widget)
     connect(animation, &QPropertyAnimation::finished,
             this, &OpacityAniStackedWidget::onAnimationFinished);
 
+    m_pages.append(widget);
     m_effects.append(effect);
     m_animations.append(animation);
+
+    connect(widget, &QObject::destroyed, this, &OpacityAniStackedWidget::onPageDestroyed);
+}
+
+void OpacityAniStackedWidget::onPageDestroyed(QObject *page)
+{
+    // destroyed() 发出时对象已不可再解引用，只能用指针地址匹配。
+    const int index = m_pages.indexOf(static_cast<QWidget *>(page));
+    if (index < 0) {
+        return;
+    }
+
+    m_pages.removeAt(index);
+
+    if (index < m_animations.size()) {
+        QPropertyAnimation *animation = m_animations.takeAt(index);
+        if (animation) {
+            animation->stop();
+            animation->deleteLater();
+        }
+    }
+
+    if (index < m_effects.size()) {
+        // effect 随页面一起销毁，这里只去掉悬空引用
+        m_effects.removeAt(index);
+    }
+
+    if (m_nextIndex > index) {
+        --m_nextIndex;
+    } else if (m_nextIndex == index) {
+        m_nextIndex = qMax(0, currentIndex());
+    }
 }
 
 void OpacityAniStackedWidget::setCurrentIndex(int index)
@@ -118,6 +161,15 @@ PopUpAniStackedWidget::PopUpAniStackedWidget(QWidget *parent)
 {
 }
 
+PopUpAniStackedWidget::~PopUpAniStackedWidget()
+{
+    for (const PopUpAniInfo &info : m_animationInfos) {
+        if (info.widget) {
+            disconnect(info.widget, &QObject::destroyed, this, &PopUpAniStackedWidget::onPageDestroyed);
+        }
+    }
+}
+
 void PopUpAniStackedWidget::addWidget(QWidget *widget, int deltaX, int deltaY)
 {
     if (!widget) {
@@ -129,6 +181,8 @@ void PopUpAniStackedWidget::addWidget(QWidget *widget, int deltaX, int deltaY)
     // 延迟创建动画,避免在添加时造成开销
     auto animation = new QPropertyAnimation(widget, "pos", this);
     m_animationInfos.append(PopUpAniInfo(widget, deltaX, deltaY, animation));
+
+    connect(widget, &QObject::destroyed, this, &PopUpAniStackedWidget::onPageDestroyed);
 }
 
 void PopUpAniStackedWidget::removeWidget(QWidget *widget)
@@ -146,6 +200,38 @@ void PopUpAniStackedWidget::removeWidget(QWidget *widget)
     }
 
     QStackedWidget::removeWidget(widget);
+}
+
+void PopUpAniStackedWidget::onPageDestroyed(QObject *page)
+{
+    // 页面被直接 delete 时不会走到 removeWidget()，必须在这里同步动画表。
+    QWidget *destroyedPage = static_cast<QWidget *>(page);
+    int index = -1;
+    for (int i = 0; i < m_animationInfos.size(); ++i) {
+        if (m_animationInfos[i].widget == destroyedPage) {
+            index = i;
+            break;
+        }
+    }
+    if (index < 0) {
+        return;
+    }
+
+    QPropertyAnimation *animation = m_animationInfos[index].animation;
+    if (animation) {
+        animation->stop();
+        animation->deleteLater();
+        if (m_currentAnimation == animation) {
+            m_currentAnimation = nullptr;
+        }
+    }
+    m_animationInfos.removeAt(index);
+
+    if (m_nextIndex > index) {
+        --m_nextIndex;
+    } else if (m_nextIndex == index) {
+        m_nextIndex = qMax(0, currentIndex());
+    }
 }
 
 void PopUpAniStackedWidget::setAnimationEnabled(bool isEnabled)
