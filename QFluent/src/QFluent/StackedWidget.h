@@ -27,7 +27,7 @@ class OpacityAniStackedWidget : public QStackedWidget
 
 public:
     explicit OpacityAniStackedWidget(QWidget *parent = nullptr);
-    ~OpacityAniStackedWidget() override = default;
+    ~OpacityAniStackedWidget() override;
 
     void addWidget(QWidget *widget);
     void setCurrentIndex(int index);
@@ -35,9 +35,11 @@ public:
 
 private slots:
     void onAnimationFinished();
+    void onPageDestroyed(QObject *page);
 
 private:
     int m_nextIndex;                                // 下一个要显示的索引
+    QList<QWidget*> m_pages;                        // 页面指针，仅用于销毁时按地址匹配
     QList<QGraphicsOpacityEffect*> m_effects;       // 透明度效果列表
     QList<QPropertyAnimation*> m_animations;        // 动画列表
 };
@@ -69,7 +71,7 @@ class PopUpAniStackedWidget : public QStackedWidget
 
 public:
     explicit PopUpAniStackedWidget(QWidget *parent = nullptr);
-    ~PopUpAniStackedWidget() override = default;
+    ~PopUpAniStackedWidget() override;
 
     void addWidget(QWidget *widget, int deltaX = 0, int deltaY = 76);
     void removeWidget(QWidget *widget);
@@ -92,6 +94,7 @@ signals:
 
 private slots:
     void onAnimationFinished();
+    void onPageDestroyed(QObject *page);
 
 private:
     void setAnimation(QPropertyAnimation *ani, const QPoint &startValue,
