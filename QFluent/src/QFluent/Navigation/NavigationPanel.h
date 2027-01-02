@@ -162,6 +162,7 @@ protected:
 private slots:
     void onWidgetClicked();
     void onExpandAnimationFinished();
+    void onItemDestroyed(QObject *item);
 
 private:
     void initWidget();

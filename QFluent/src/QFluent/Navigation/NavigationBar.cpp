@@ -183,7 +183,15 @@ NavigationBar::NavigationBar(QWidget* parent)
     initWidget();
 }
 
-NavigationBar::~NavigationBar() = default;
+NavigationBar::~NavigationBar()
+{
+    // 派生析构结束后，子项销毁时不能再调用本类槽函数。
+    // removeWidget() 会先把条目移出 m_items，再 deleteLater，所以要按子对象断开。
+    const auto items = findChildren<NavigationWidget *>();
+    for (NavigationWidget *item : items) {
+        disconnect(item, &QObject::destroyed, this, &NavigationBar::onItemDestroyed);
+    }
+}
 
 void NavigationBar::initWidget() {
     this->setAttribute(Qt::WA_StyledBackground);
@@ -309,6 +317,19 @@ void NavigationBar::registerWidget(const QString& routeKey, NavigationWidget* wi
     }
     widget->setProperty("routeKey", routeKey);
     m_items[routeKey] = {routeKey, "", widget};
+    connect(widget, &QObject::destroyed, this, &NavigationBar::onItemDestroyed, Qt::UniqueConnection);
+}
+
+void NavigationBar::onItemDestroyed(QObject *item)
+{
+    // destroyed() 发出时对象已不可再解引用，只能用指针地址匹配。
+    for (auto it = m_items.begin(); it != m_items.end(); ) {
+        if (static_cast<QObject *>(it.value().widget) == item) {
+            it = m_items.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void NavigationBar::insertWidgetToLayout(int index, NavigationWidget* widget, NavigationPanel::ItemPosition position) {

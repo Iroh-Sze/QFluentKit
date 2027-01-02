@@ -59,6 +59,12 @@ NavigationPanel::NavigationPanel(QWidget* parent, bool isMinimalEnabled)
 
 NavigationPanel::~NavigationPanel()
 {
+    // 派生析构结束后，子项销毁时不能再调用本类槽函数。
+    // removeWidget() 会先把条目移出 m_items，再 deleteLater，所以要按子对象断开。
+    const auto items = findChildren<NavigationWidget *>();
+    for (NavigationWidget *item : items) {
+        disconnect(item, &QObject::destroyed, this, &NavigationPanel::onItemDestroyed);
+    }
 }
 
 void NavigationPanel::initWidget()
@@ -331,10 +337,23 @@ void NavigationPanel::registerWidget(
     }
 
     m_items[routeKey] = NavigationItem(routeKey, parentRouteKey, widget);
+    connect(widget, &QObject::destroyed, this, &NavigationPanel::onItemDestroyed, Qt::UniqueConnection);
 
     if (m_displayMode == NavigationPanel::DisplayMode::EXPAND ||
         m_displayMode == NavigationPanel::DisplayMode::MENU) {
         widget->setCompacted(false);
+    }
+}
+
+void NavigationPanel::onItemDestroyed(QObject *item)
+{
+    // destroyed() 发出时对象已不可再解引用，只能用指针地址匹配。
+    for (auto it = m_items.begin(); it != m_items.end(); ) {
+        if (static_cast<QObject *>(it.value().widget) == item) {
+            it = m_items.erase(it);
+        } else {
+            ++it;
+        }
     }
 }
 

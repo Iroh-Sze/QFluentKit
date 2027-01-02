@@ -385,6 +385,15 @@ NavigationTreeWidget::NavigationTreeWidget(const QString &text, const QIcon &ico
     initWidget();
 }
 
+NavigationTreeWidget::~NavigationTreeWidget()
+{
+    // 派生析构结束后，子项销毁时不能再调用本类槽函数。
+    const auto children = findChildren<NavigationTreeWidget *>();
+    for (NavigationTreeWidget *child : children) {
+        disconnect(child, &QObject::destroyed, this, &NavigationTreeWidget::onChildDestroyed);
+    }
+}
+
 void NavigationTreeWidget::initWidget() {
     m_vBoxLayout->setSpacing(4);
     m_vBoxLayout->setContentsMargins(0, 0, 0, 0);
@@ -514,6 +523,7 @@ void NavigationTreeWidget::insertChild(int index, NavigationWidget* child) {
     }
 
     m_treeChildren.insert(m_treeChildren.begin() + index, treeChild);
+    connect(treeChild, &QObject::destroyed, this, &NavigationTreeWidget::onChildDestroyed, Qt::UniqueConnection);
     m_vBoxLayout->insertWidget(index + 1, treeChild, 0, Qt::AlignTop);
 
     // 调整高度
@@ -528,6 +538,18 @@ void NavigationTreeWidget::insertChild(int index, NavigationWidget* child) {
     }
 
     update();
+}
+
+void NavigationTreeWidget::onChildDestroyed(QObject* child)
+{
+    // destroyed() 发出时对象已不可再解引用，只能用指针地址匹配。
+    auto it = std::find_if(m_treeChildren.begin(), m_treeChildren.end(),
+                           [child](NavigationTreeWidget *treeChild) {
+                               return static_cast<QObject *>(treeChild) == child;
+                           });
+    if (it != m_treeChildren.end()) {
+        m_treeChildren.erase(it);
+    }
 }
 
 void NavigationTreeWidget::removeChild(NavigationWidget* child) {

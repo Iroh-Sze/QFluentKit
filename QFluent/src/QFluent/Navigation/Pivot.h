@@ -63,6 +63,7 @@ protected:
 
 private slots:
     void onItemClicked();
+    void onItemDestroyed(QObject *item);
 
 private:
     void adjustIndicatorPos();

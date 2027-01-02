@@ -72,6 +72,12 @@ Pivot::Pivot(QWidget *parent)
 }
 
 Pivot::~Pivot() {
+    // 派生析构结束后，子项销毁时不能再调用本类槽函数。
+    // removeWidget()/clear() 会先把条目移出 m_items，再 deleteLater，所以要按子对象断开。
+    const auto items = findChildren<PivotItem *>();
+    for (PivotItem *item : items) {
+        disconnect(item, &QObject::destroyed, this, &Pivot::onItemDestroyed);
+    }
     clear();
 }
 
@@ -116,8 +122,24 @@ void Pivot::insertWidget(int index, const QString &routeKey, PivotItem *widget) 
 
     widget->setProperty("routeKey", routeKey);
     connect(widget, &PivotItem::itemClicked, this, &Pivot::onItemClicked);
+    connect(widget, &QObject::destroyed, this, &Pivot::onItemDestroyed, Qt::UniqueConnection);
     m_items[routeKey] = widget;
     m_hBoxLayout->insertWidget(index, widget, 1);
+}
+
+void Pivot::onItemDestroyed(QObject *item) {
+    // destroyed() 发出时对象已不可再解引用，只能用指针地址匹配。
+    for (auto it = m_items.begin(); it != m_items.end(); ) {
+        if (static_cast<QObject *>(it.value()) == item) {
+            if (m_currentRouteKey == it.key()) {
+                m_currentRouteKey.clear();
+            }
+            it = m_items.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    update();
 }
 
 void Pivot::removeWidget(const QString &routeKey) {
