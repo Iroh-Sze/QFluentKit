@@ -117,6 +117,7 @@ private:
     void insertWidgetToLayout(int index, NavigationWidget* widget, NavigationPanel::ItemPosition position);
     void onWidgetClicked();
     void onExpandAniFinished();
+    void onItemDestroyed(QObject *item);
     void setWidgetCompacted(bool isCompacted);
 
 private:

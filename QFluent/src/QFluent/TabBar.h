@@ -117,6 +117,7 @@ class QFLUENT_EXPORT TabBar : public SingleDirectionScrollArea
 
 public:
     explicit TabBar(QWidget *parent = nullptr);
+    ~TabBar() override;
 
     void setAddButtonVisible(bool visible);
 
@@ -197,6 +198,7 @@ protected:
 private slots:
     void onItemPressed();
     void adjustLayout();
+    void onItemDestroyed(QObject *item);
 
 private:
     void initWidget();

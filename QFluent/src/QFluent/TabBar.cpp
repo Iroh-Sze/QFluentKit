@@ -391,6 +391,16 @@ TabBar::TabBar(QWidget *parent)
     initWidget();
 }
 
+TabBar::~TabBar()
+{
+    // 派生析构结束后，子项销毁时不能再调用本类槽函数。
+    // removeTab() 会先把条目移出 m_items，再 deleteLater，所以要按子对象断开。
+    const auto items = findChildren<TabItem *>();
+    for (TabItem *item : items) {
+        disconnect(item, &QObject::destroyed, this, &TabBar::onItemDestroyed);
+    }
+}
+
 void TabBar::initWidget()
 {
     setFixedHeight(46);
@@ -491,6 +501,7 @@ TabItem *TabBar::insertTab(int index, const QString &routeKey,
     m_itemLayout->insertWidget(index, item, 1);
     m_items.insert(index, item);
     m_itemMap[routeKey] = item;
+    connect(item, &QObject::destroyed, this, &TabBar::onItemDestroyed, Qt::UniqueConnection);
 
     if (m_items.size() == 1)
         setCurrentIndex(0);
@@ -531,6 +542,44 @@ void TabBar::removeTab(int index)
     m_itemMap.remove(item->routeKey());
     m_hBoxLayout->removeWidget(item);
     item->deleteLater();
+
+    update();
+}
+
+void TabBar::onItemDestroyed(QObject *item)
+{
+    // destroyed() 发出时对象已不可再解引用，只能用指针地址匹配。
+    int index = -1;
+    for (int i = 0; i < m_items.size(); ++i) {
+        if (static_cast<QObject *>(m_items[i]) == item) {
+            index = i;
+            break;
+        }
+    }
+    if (index < 0) {
+        return;
+    }
+
+    m_items.removeAt(index);
+    for (auto it = m_itemMap.begin(); it != m_itemMap.end(); ) {
+        if (static_cast<QObject *>(it.value()) == item) {
+            it = m_itemMap.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    if (index < m_currentIndex) {
+        --m_currentIndex;
+    } else if (index == m_currentIndex) {
+        if (m_items.isEmpty()) {
+            m_currentIndex = -1;
+        } else {
+            m_currentIndex = qMin(index, m_items.size() - 1);
+            m_items[m_currentIndex]->setSelected(true);
+        }
+        emit currentChanged(m_currentIndex);
+    }
 
     update();
 }
